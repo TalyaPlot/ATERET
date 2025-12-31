@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ניהול רישום - מכינת עטרת</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #d4af37; 
+            --bg-color: #f4f7f6;
+            --critical-red: #ff0000;
+            --urgent-red-soft: #d63031;
+            --urgent-orange: #e67e22; 
+            --task-done: #2ecc71;
+            --info-blue: #3498db;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0; padding: 20px; color: var(--primary-color);
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        header {
+            background: var(--primary-color);
+            color: white; padding: 25px; border-radius: 12px;
+            text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            margin-bottom: 25px;
+        }
+
+        .urgent-section { margin-bottom: 30px; }
+        
+        .alert-card {
+            background: #fff; border-right: 10px solid; padding: 18px;
+            margin-bottom: 12px; border-radius: 8px; display: flex;
+            justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .alert-overdue { 
+            border-right-color: var(--critical-red); 
+            background: #fff0f0; 
+            border: 2px solid var(--critical-red);
+            animation: blink-danger 1.5s infinite;
+        }
+        
+        @keyframes blink-danger {
+            50% { opacity: 0.8; box-shadow: 0 0 15px rgba(255, 0, 0, 0.3); }
+        }
+
+        .alert-urgent-today { 
+            border-right-color: var(--urgent-red-soft); 
+            background: #fffafa;
+            border: 1px solid var(--urgent-red-soft);
+        }
+
+        .tools-row { margin-bottom: 20px; display: flex; gap: 12px; }
+        .search-bar { flex: 1; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 16px; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: right; border-bottom: 1px solid #edf2f7; }
+        th { background-color: #f8fafc; color: #4a5568; font-size: 0.9em; }
+
+        .btn { cursor: pointer; border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; transition: all 0.2s; font-family: inherit; }
+        .btn-status { background: var(--accent-color); color: white; }
+        .btn-info { background: var(--info-blue); color: white; }
+        .btn-save { background: var(--task-done); color: white; margin-top: 10px; width: 100%; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 30px; border-radius: 15px; width: 500px; max-height: 90vh; overflow-y: auto; position: relative; }
+        .close-modal { position: absolute; left: 20px; top: 20px; cursor: pointer; font-size: 24px; color: #aaa; }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-weight: bold; margin-bottom: 5px; color: #2c3e50; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-family: inherit; font-size: 14px; }
+        
+        .status-badge { padding: 6px 12px; border-radius: 20px; font-size: 0.85em; font-weight: 600; }
+        .status-followup { background: #fed7e2; color: #9b2c2c; }
+        .status-coordination { background: #feebc8; color: #9c4221; }
+        .status-payment { background: #ebf4ff; color: #2c5282; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>פורטל ניהול רישום - מכינת עטרת</h1>
+        <p>מערכת בקרה ומעקב מועמדים לשנת הלימודים תשפ"ו</p>
+    </header>
+
+    <div class="urgent-section">
+        <div class="alert-card alert-overdue">
+            <div>
+                <strong>משימה באיחור של 3 ימים:</strong> נדרש ליצור קשר מיידי עם <b>אריאל תורג'מן (#108)</b>.
+            </div>
+            <button class="btn btn-status" style="background: var(--critical-red);" onclick="openStatusModal('אריאל תורג\'מן', 'followup')">בצע עכשיו</button>
+        </div>
+
+        <div class="alert-card alert-urgent-today">
+            <div>
+                <strong>משימה להיום:</strong> יש לוודא תשלום סגירה סופית <b>נועם רז (#110)</b>.
+            </div>
+            <button class="btn btn-status" style="background: var(--urgent-red-soft);" onclick="openStatusModal('נועם רז', 'payment')">בצע עכשיו</button>
+        </div>
+    </div>
+
+    <div class="tools-row">
+        <input type="text" id="searchInput" class="search-bar" onkeyup="filterTable()" placeholder="חפש לפי שם פרטי, משפחה, מוסד או ת.ז...">
+        <button class="btn btn-excel" onclick="exportToExcel()">📊 ייצוא לאקסל</button>
+        <button class="btn" style="background: var(--task-done); color:white;">+ הוספת מועמד חדש</button>
+    </div>
+
+    <div class="card">
+        <table id="candidatesTable">
+            <thead>
+                <tr>
+                    <th>מזהה</th>
+                    <th>שם פרטי</th>
+                    <th>שם משפחה</th>
+                    <th>מוסד לימודים</th>
+                    <th>סטטוס רישום</th>
+                    <th>פעולות</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr>
+                    <td>108</td>
+                    <td><b>אריאל</b></td>
+                    <td><b>תורג'מן</b></td>
+                    <td>מקיף ז' אשדוד</td>
+                    <td><span class="status-badge status-followup">מעקב שבועיים</span></td>
+                    <td>
+                        <button class="btn btn-info" onclick="openInfoModal('אריאל', 'תורג\'מן', '108', '050-8888888', '321456987', 'ariel@email.com', 'מקיף ז\'', 'חריגה בטיפול')">עריכה</button>
+                        <button class="btn btn-status" onclick="openStatusModal('אריאל תורג\'מן', 'followup')">סטטוס</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td>109</td>
+                    <td><b>שילה</b></td>
+                    <td><b>פרידמן</b></td>
+                    <td>ישיבת מעלה אדומים</td>
+                    <td><span class="status-badge status-coordination">תיאום שיחה</span></td>
+                    <td>
+                        <button class="btn btn-info" onclick="openInfoModal('שילה', 'פרידמן', '109', '054-1234567', '208776543', 'shilo@mail.co.il', 'ישיבת מעלה אדומים', '')">עריכה</button>
+                        <button class="btn btn-status" onclick="openStatusModal('שילה פרידמן', 'coordination')">סטטוס</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td>110</td>
+                    <td><b>נועם</b></td>
+                    <td><b>רז</b></td>
+                    <td>תיכון הימלפרב</td>
+                    <td><span class="status-badge status-payment">הסדרת תשלום</span></td>
+                    <td>
+                        <button class="btn btn-info" onclick="openInfoModal('נועם', 'רז', '110', '052-9988776', '312233445', 'noam.raz@test.com', 'תיכון הימלפרב', 'להתקשר לאישור תשלום')">עריכה</button>
+                        <button class="btn btn-status" onclick="openStatusModal('נועם רז', 'payment')">סטטוס</button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="infoModal" class="modal">
+    <div class="modal-content">
+        <span class="close-modal" onclick="closeModals()">&times;</span>
+        <h2 style="color: var(--info-blue); border-bottom: 2px solid var(--info-blue); padding-bottom: 10px;">עריכת פרטי מועמד</h2>
+        <div class="form-group"><label>מזהה:</label><input type="text" id="editId" readonly style="background:#eee"></div>
+        <div style="display:flex; gap:10px;">
+            <div class="form-group" style="flex:1;"><label>שם פרטי:</label><input type="text" id="editFirstName"></div>
+            <div class="form-group" style="flex:1;"><label>שם משפחה:</label><input type="text" id="editLastName"></div>
+        </div>
+        <div class="form-group"><label>טלפון:</label><input type="text" id="editPhone"></div>
+        <div class="form-group"><label>תעודת זהות:</label><input type="text" id="editIdNumber"></div>
+        <div class="form-group"><label>כתובת מייל:</label><input type="email" id="editEmail"></div>
+        <div class="form-group"><label>מוסד לימודים:</label><input type="text" id="editSchool"></div>
+        <div class="form-group"><label>הערות אישיות:</label><textarea id="editNotes" rows="3"></textarea></div>
+        <button class="btn btn-save" onclick="savePersonalData()">💾 שמור שינויים</button>
+    </div>
+</div>
+
+<div id="statusModal" class="modal">
+    <div class="modal-content">
+        <span class="close-modal" onclick="closeModals()">&times;</span>
+        <h2 style="color: var(--accent-color); border-bottom: 2px solid var(--accent-color); padding-bottom: 10px;">עדכון שלב ברישום</h2>
+        <p>מועמד: <strong id="statusStudentDisplay"></strong></p>
+        <div class="form-group">
+            <label>סטטוס נוכחי:</label>
+            <select id="selectStatus">
+                <option value="coordination">תיאום שיחה ראשונית</option>
+                <option value="scheduled">נקבע מועד ליום פתוח</option>
+                <option value="followup">מעקב לאחר ביקור (שבועיים)</option>
+                <option value="payment">הסדרת תשלום דמי הרשמה</option>
+                <option value="closed">נרשם וסגר במכינה ✅</option>
+            </select>
+        </div>
+        <div class="form-group"><label>תמצית שיחה:</label><textarea id="statusCallNotes" rows="4"></textarea></div>
+        <button class="btn btn-save" style="background: var(--accent-color);" onclick="saveStatusUpdate()">✅ עדכן סטטוס</button>
+    </div>
+</div>
+
+<script>
+    function openInfoModal(fname, lname, id, phone, idNum, email, school, notes) {
+        document.getElementById('editFirstName').value = fname;
+        document.getElementById('editLastName').value = lname;
+        document.getElementById('editId').value = id;
+        document.getElementById('editPhone').value = phone;
+        document.getElementById('editIdNumber').value = idNum;
+        document.getElementById('editEmail').value = email;
+        document.getElementById('editSchool').value = school;
+        document.getElementById('editNotes').value = notes;
+        document.getElementById('infoModal').style.display = 'flex';
+    }
+
+    function openStatusModal(fullName, currentStatus) {
+        document.getElementById('statusStudentDisplay').innerText = fullName;
+        document.getElementById('selectStatus').value = currentStatus;
+        document.getElementById('statusModal').style.display = 'flex';
+    }
+
+    function closeModals() {
+        document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
+    }
+
+    function savePersonalData() {
+        alert("הנתונים עבור " + document.getElementById('editFirstName').value + " נשמרו.");
+        closeModals();
+    }
+
+    function saveStatusUpdate() {
+        alert("הסטטוס עודכן בהצלחה.");
+        closeModals();
+    }
+
+    function filterTable() {
+        const input = document.getElementById("searchInput").value.toUpperCase();
+        const tr = document.querySelectorAll("#candidatesTable tbody tr");
+        tr.forEach(row => {
+            // החיפוש בודק את כל הטקסט בשורה (כולל שמות, ת.ז ומייל)
+            row.style.display = row.innerText.toUpperCase().includes(input) ? "" : "none";
+        });
+    }
+
+    function exportToExcel() {
+        alert("מייצא לאקסל...");
+    }
+
+    window.onclick = function(event) {
+        if (event.target.className === 'modal') closeModals();
+    }
+</script>
+
+</body>
+</html>
